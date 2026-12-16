@@ -788,6 +788,22 @@ h1 {
   font-weight: 530;
   font-size: 12.5px;
 }
+.progress-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.progress-count .icon {
+  width: 23px;
+  height: 23px;
+  margin: -3px -4px -3px 0;
+}
+.progress-count svg {
+  width: 14px;
+  height: 14px;
+}
 progress {
   display: block;
   width: 100%;

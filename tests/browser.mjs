@@ -60,6 +60,12 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.reload()
   const $ = (s) => page.locator(s).first()
+  const progress = (count) => page.waitForSelector(`progress[value="${count}"]`)
+  async function resetProgress() {
+    await click('Reset review progress')
+    await click('Reset progress')
+    await progress(0)
+  }
   assert.ok(await $('.dark').isVisible())
   await click('Code analysis, 3 findings')
   await $('.finding').click()
@@ -92,6 +98,7 @@ try {
   await page.waitForTimeout(650)
   assert.ok((await $('.scroll').evaluate((el) => el.scrollTop)) > 10)
   await click('Pause auto-scroll')
+  assert.equal(await $('progress').getAttribute('value'), '1')
   await click('Find in diff')
   await $('#find').fill('allowED')
   await $('.focused').waitFor()
@@ -111,15 +118,56 @@ try {
   await click('Switch to light mode')
   await page.reload()
   assert.ok(await $('.light').isVisible())
+  assert.equal(await $('progress').getAttribute('value'), '1')
   await click('Open diff')
   await click('Paste diff')
+  const patch = ['alpha', 'beta', 'gamma']
+    .map((name) =>
+      [
+        `diff --git a/${name}.ts b/${name}.ts`,
+        `--- a/${name}.ts`,
+        `+++ b/${name}.ts`,
+        '@@ -0,0 +1,12 @@',
+        ...Array.from({ length: 12 }, (_, i) => `+import './module${i}'`),
+      ].join('\n'),
+    )
+    .join('\n')
+  await $('dialog textarea').fill(patch)
+  await $('dialog button.primary').click()
+  await page.waitForSelector('h1:text("Pasted diff")')
+  await progress(0)
+  await click('Scroll speed')
+  await click('4×')
+  await click('Collapse beta.ts')
+  await click('Start auto-scroll')
+  await progress(2)
+  await page.getByRole('button', { name: 'Start auto-scroll' }).waitFor()
+  assert.deepEqual(
+    await page.locator('.tree-file.seen').evaluateAll((nodes) => nodes.map((n) => n.title)),
+    ['alpha.ts', 'gamma.ts'],
+  )
+  await click('Reset review progress')
+  await click('Cancel')
+  await progress(2)
+  await resetProgress()
+  assert.equal(await $('.scroll').evaluate((el) => el.scrollTop), 0)
+  await click('Expand beta.ts')
+  await page.getByRole('switch', { name: 'Hide viewed files' }).click()
+  await click('Find in diff')
+  await $('#find').fill('module0')
+  await $('.focused').waitFor()
+  await click('Start auto-scroll')
+  await progress(1)
+  await $('.tree-file.active[title="beta.ts"]').waitFor()
+  await progress(3)
+  await $('.no-files').waitFor()
+  await resetProgress()
+  assert.equal(await page.locator('.tree-file').count(), 3)
+  console.log('Passed automatic review progress, hidden files and reset')
   console.log('Preparing 10k lines')
   const long =
     '--- a/b.txt\n+++ b/b.txt\n@@ -0,0 +1,10000 @@\n' +
     Array.from({ length: 10000 }, (_, i) => '+line ' + (i + 1)).join('\n')
-  await $('dialog textarea').fill('--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b')
-  await $('dialog button.primary').click()
-  await page.waitForSelector('h1:text("Pasted diff")')
   await click('Open diff')
   await click('Upload file')
   await $('input[type=file]').setInputFiles({
@@ -132,6 +180,7 @@ try {
   await $('.scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
   console.log('Jumped to bottom')
   await page.getByText('line 10000', { exact: true }).waitFor()
+  await progress(0)
   console.log('Passed interface, local import and virtual scrolling')
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), base + 'sw.js')
@@ -228,6 +277,12 @@ try {
   await $('.add .add-comment').click()
   await $('dialog textarea').fill('Please check this.')
   await click('Save draft')
+  await click('Start auto-scroll')
+  await progress(1)
+  await page.getByRole('button', { name: 'Start auto-scroll' }).waitFor()
+  assert.equal(await $('.tree-file.seen').getAttribute('title'), 'test.js')
+  assert.equal(await page.locator('.tree-file.seen').count(), 1)
+  await resetProgress()
   await $('.review-actions .primary').click()
   await click('Approve')
   await click('Submit to GitLab')

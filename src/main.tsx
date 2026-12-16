@@ -116,6 +116,7 @@ type Dialog =
   | 'info'
   | 'images'
   | 'range'
+  | 'resetProgress'
   | null
 
 function App() {
@@ -299,16 +300,19 @@ function Workspace({
   }, [review.key, viewed])
   const files = useMemo(() => comparison.files.map((f) => full.get(f.id) ?? f), [full, comparison])
   const all = useMemo(() => totals(files), [files])
-  const visible = useMemo(() => {
+  const matchingFiles = useMemo(() => {
     const excluded = exclusionFilter(settings.patterns)
     return files.filter(
       (f) =>
         !excluded(f.path) &&
         (!settings.generated || !f.generated) &&
-        (!hideViewed || !viewed.has(f.id)) &&
         f.path.toLowerCase().includes(query.toLowerCase().trim()),
     )
-  }, [files, viewed, hideViewed, settings.generated, settings.patterns, query])
+  }, [files, settings.generated, settings.patterns, query])
+  const visible = useMemo(
+    () => (hideViewed ? matchingFiles.filter((f) => !viewed.has(f.id)) : matchingFiles),
+    [matchingFiles, hideViewed, viewed],
+  )
   const file = visible.find((f) => f.id === selected) || visible[0]
   const shown = useMemo(() => (settings.one && file ? [file] : visible), [file, visible, settings.one])
   const filtered = !!settings.patterns || settings.generated
@@ -347,6 +351,32 @@ function Workspace({
   )
   function mark(f: Change) {
     view((prev) => toggleId(prev, f.id))
+  }
+  const complete = useCallback(
+    (passed: Change[], next?: Change) => {
+      view((prev) => {
+        if (passed.every((f) => prev.has(f.id))) return prev
+        const updated = new Set(prev)
+        for (const f of passed) updated.add(f.id)
+        return updated
+      })
+      // Removing a completed file shortens the list above the next header.
+      if (hideViewed && next) setJump({ id: next.id })
+    },
+    [hideViewed],
+  )
+  function resetProgress() {
+    view((prev) => {
+      const updated = new Set(prev)
+      for (const f of files) updated.delete(f.id)
+      return updated
+    })
+    const first = matchingFiles[0]
+    if (first) {
+      select(first.id)
+      setJump({ id: first.id })
+    }
+    close()
   }
   function toggle(f: Change) {
     fold((prev) => toggleId(prev, f.id))
@@ -447,11 +477,16 @@ function Workspace({
           if (line.text.toLowerCase().includes(needle)) results.push({ file: f, line })
     return results
   }, [inDiff, visible])
+  const lastSearch = useRef<string | null>(null)
   useEffect(() => {
     index(0)
+    // Hiding a viewed file updates the match list. Only a new search should
+    // move the reader and pause auto-scroll.
+    if (lastSearch.current === inDiff) return
+    lastSearch.current = inDiff
     const first = matches[0]
     if (first) go(first.file, first.line?.next, first.line?.old)
-  }, [matches, go])
+  }, [inDiff, matches, go])
   function nextMatch(step: number) {
     if (!matches.length) return
     const n = (result + step + matches.length) % matches.length
@@ -687,6 +722,7 @@ function Workspace({
               filter={() => open('filters')}
               hideViewed={hideViewed}
               hide={hide}
+              resetProgress={() => open('resetProgress')}
               all={files}
               toggle={() => showSidebar(false)}
               expanded={expandDirs}
@@ -872,6 +908,7 @@ function Workspace({
             files={shown}
             viewed={viewed}
             mark={mark}
+            complete={complete}
             active={active}
             jump={jump}
             collapsed={collapsed}
@@ -905,6 +942,23 @@ function Workspace({
           )}
         </main>
       </div>
+      {dialog === 'resetProgress' && (
+        <Modal title="Reset review progress?" close={close}>
+          <p>
+            Clear viewed marks for all files in this comparison, including hidden files, and return to
+            the start. Your drafts and discussions will stay intact.
+          </p>
+          <div className="actions">
+            <span className="spacer" />
+            <button className="outlined" data-focus onClick={close}>
+              Cancel
+            </button>
+            <button className="primary" onClick={resetProgress}>
+              Reset progress
+            </button>
+          </div>
+        </Modal>
+      )}
       {dialog === 'range' && <RangeDialog review={review} close={close} choose={loadRevision} />}
       {dialog === 'images' && api && imageFile && comparison.refs && (
         <Images

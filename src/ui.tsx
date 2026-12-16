@@ -17,6 +17,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   PanelLeftClose,
+  RotateCcw,
 } from 'lucide-react'
 import { extension, type Change } from './model'
 
@@ -228,6 +229,7 @@ export function Sidebar({
   toggle,
   hideViewed,
   hide,
+  resetProgress,
   all,
   expanded,
   onExpand,
@@ -243,6 +245,7 @@ export function Sidebar({
   toggle: () => void
   hideViewed: boolean
   hide: (s: boolean) => void
+  resetProgress: () => void
   all: Change[]
   expanded: string[]
   onExpand: (v: string[]) => void
@@ -357,11 +360,14 @@ export function Sidebar({
       <div className="progress">
         <div className="between">
           <b>Review progress</b>
-          <span>
+          <span className="progress-count">
             {done} / {all.length} files
+            <IconButton title="Reset review progress" onClick={resetProgress} disabled={!done}>
+              <RotateCcw />
+            </IconButton>
           </span>
         </div>
-        <progress value={done} max={all.length || 1} />
+        <progress aria-label="Review progress" value={done} max={all.length || 1} />
         <Option label="Hide viewed files" value={hideViewed} change={hide} />
       </div>
     </aside>

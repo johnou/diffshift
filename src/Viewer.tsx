@@ -104,6 +104,7 @@ type Props = {
   files: Change[]
   viewed: Set<string>
   mark: (f: Change) => void
+  complete: (files: Change[], next?: Change) => void
   active: (f: Change) => void
   jump: Jump | null
   collapsed: Set<string>
@@ -129,6 +130,7 @@ export function Viewer({
   files,
   viewed,
   mark,
+  complete,
   active,
   jump,
   collapsed,
@@ -250,6 +252,10 @@ export function Viewer({
       last = performance.now(),
       fraction = 0
     const stop = () => play(false)
+    function fileAt(offset: number) {
+      const item = v.getVirtualItemForOffset(offset)
+      return item && rows[item.index]?.file
+    }
     function tick(now: number) {
       if (!el) return
       const elapsed = Math.min(70, now - last)
@@ -258,7 +264,7 @@ export function Viewer({
       // of the viewport, so a short import block still affects the pace.
       const readAt = Math.min(el.clientHeight * 0.38, 83 + el.scrollTop * 0.5)
       const row = rows[v.getVirtualItemForOffset(el.scrollTop + readAt)?.index ?? 0]
-      if (!row || el.scrollTop + el.clientHeight >= el.scrollHeight - 1) {
+      if (!row) {
         stop()
         return
       }
@@ -274,9 +280,26 @@ export function Viewer({
       }
       setReading(category)
       fraction += elapsed * 0.047 * speed * (adaptive ? multipliers[category] : 1)
-      if (fraction >= 1) {
-        el.scrollTop += Math.floor(fraction)
+      const top = el.scrollTop
+      const bottom = el.scrollHeight - el.clientHeight
+      if (fraction >= 1 || top >= bottom - 1) {
+        // Compare only the movement made by this frame. A manual jump or layout
+        // change between frames must never count the intervening files.
+        const before = fileAt(top)
+        el.scrollTop = top + Math.floor(fraction)
         fraction %= 1
+        const finished = el.scrollTop >= bottom - 1
+        const next = finished ? undefined : fileAt(el.scrollTop)
+        if (before && (finished || (next && next !== before))) {
+          // Several short files can fit in the last viewport.
+          const passed = finished ? files.slice(files.indexOf(before)) : [before]
+          const read = passed.filter((f) => !collapsed.has(f.id) && f.hunks.length && !f.notice)
+          if (read.length) complete(read, next)
+        }
+        if (finished) {
+          stop()
+          return
+        }
       }
       frame = requestAnimationFrame(tick)
     }
@@ -290,7 +313,7 @@ export function Viewer({
       el.removeEventListener('touchstart', stop)
       document.removeEventListener('visibilitychange', stop)
     }
-  }, [v, rows, flags, playing, speed, adaptive, play])
+  }, [v, rows, files, collapsed, flags, playing, speed, adaptive, play, complete])
   function cell(file: Change, line?: Line, other?: string, right = false) {
     if (!line) return <div className="cell blank" />
     const target = { file, line }
