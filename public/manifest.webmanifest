@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Diffshift — Code review",
+  "short_name": "Diffshift",
+  "description": "Review GitLab merge requests and local patches.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111216",
+  "theme_color": "#111216",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "file_handlers": [{ "action": "/", "accept": { "text/x-diff": [".diff", ".patch"] } }]
+}
