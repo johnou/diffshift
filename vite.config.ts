@@ -30,6 +30,8 @@ export default defineConfig(({ mode }) => {
       }
     : undefined
   return {
+    // Keep the downloadable build usable at both / and the Pages project path.
+    base: './',
     define: { __INSTANCE__: JSON.stringify(instance) },
     build: { license: { fileName: notices } },
     server: { proxy },
@@ -60,9 +62,9 @@ export default defineConfig(({ mode }) => {
         apply: 'build',
         generateBundle(_, bundle) {
           const paths = [
-            '/',
-            ...Object.keys(bundle).map((key) => '/' + key),
-            ...readdirSync('public').map((key) => '/' + key),
+            './',
+            ...Object.keys(bundle).filter((key) => key.startsWith('assets/')),
+            ...readdirSync('public'),
           ]
           const worker = readFileSync('worker.js', 'utf8')
           const hash = createHash('sha256')
@@ -74,7 +76,7 @@ export default defineConfig(({ mode }) => {
             type: 'asset',
             fileName: 'sw.js',
             source:
-              'const VERSION="diffshift-' +
+              'const VERSION="' +
               hash.digest('hex').slice(0, 12) +
               '", FILES=' +
               JSON.stringify(paths) +

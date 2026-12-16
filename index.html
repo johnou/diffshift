@@ -2,6 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // The account's github.io redirect can send visitors to the HTTP custom domain.
+      if (location.hostname === 'just.johno.it' && location.protocol === 'http:') {
+        const secure = new URL(location.href)
+        secure.protocol = 'https:'
+        location.replace(secure.href)
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111216" />
     <meta

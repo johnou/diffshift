@@ -554,7 +554,7 @@ function Workspace({
       <header>
         <div className="global">
           <div className="brand">
-            <img src="/mark.svg" alt="" />
+            <img src="./mark.svg" alt="" />
             Diffshift
           </div>
           <i className="sep" />
@@ -1004,9 +1004,9 @@ function Workspace({
               className="outlined"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(
-                    location.origin + '/#mr=' + encodeURIComponent(url),
-                  )
+                  const link = new URL('./', location.href)
+                  link.hash = new URLSearchParams({ mr: url }).toString()
+                  await navigator.clipboard.writeText(link.href)
                   close()
                   toast('Diffshift link copied')
                 } catch {
@@ -1036,4 +1036,4 @@ function Workspace({
 }
 
 createRoot(document.getElementById('root')!).render(<App />)
-if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js')
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')

@@ -28,15 +28,23 @@ const shot = async (label) => {
   console.log(path)
 }
 try {
-  if (!url) server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+  if (!url) server = await preview({ base: '/diffshift/', preview: { host: '127.0.0.1', port: 0 } })
   await page.goto(url || server.resolvedUrls.local[0])
+  const base = new URL('./', page.url()).href
+  if (!url) assert.equal(new URL(base).pathname, '/diffshift/')
   await page.evaluate(() => document.fonts.ready)
   await page.waitForSelector('.analysis .count:text("3")')
   assert.equal(await page.locator('.brand').innerText(), 'Diffshift')
   assert.match(await page.title(), / · Diffshift$/)
-  const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json())
+  const manifest = await page.evaluate(async () =>
+    (await fetch(document.querySelector('link[rel=manifest]').href)).json(),
+  )
   assert.equal(manifest.short_name, 'Diffshift')
   assert.equal(manifest.name, 'Diffshift — Code review')
+  assert.equal(new URL(manifest.start_url, base).href, base)
+  assert.equal(new URL(manifest.scope, base).href, base)
+  assert.equal(await page.locator('.brand img').evaluate((img) => img.src), base + 'mark.svg')
+  for (const icon of manifest.icons) assert.ok(new URL(icon.src, base).href.startsWith(base))
   await shot('desktop')
   await click('Switch to light mode')
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -125,7 +133,8 @@ try {
   console.log('Jumped to bottom')
   await page.getByText('line 10000', { exact: true }).waitFor()
   console.log('Passed interface, local import and virtual scrolling')
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+  assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), base + 'sw.js')
   const cdp = await page.context().newCDPSession(page)
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
   assert.deepEqual(installabilityErrors, [])
@@ -190,6 +199,19 @@ try {
   await $('dialog input[type="password"]').fill('fake-review-token')
   await $('dialog button.primary').click()
   await page.getByText(mr.title).waitFor()
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin })
+  await page.locator('.breadcrumb').click()
+  await click('Copy Diffshift link')
+  await page.locator('dialog').waitFor({ state: 'hidden' })
+  const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()))
+  assert.equal(
+    new URLSearchParams(shared.hash.slice(1)).get('mr'),
+    'https://gitlab.example/company/group/app/-/merge_requests/5',
+  )
+  shared.hash = ''
+  assert.equal(shared.href, base)
   await click('Compare revisions')
   await click('Compare two revisions…')
   await click('Compare')

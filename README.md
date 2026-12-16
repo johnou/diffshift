@@ -1,8 +1,10 @@
 # Diffshift
 
-[![Build and test](https://github.com/johnou/Diffshift/actions/workflows/build.yml/badge.svg)](https://github.com/johnou/Diffshift/actions/workflows/build.yml)
+[![Build, test and deploy](https://github.com/johnou/diffshift/actions/workflows/build.yml/badge.svg)](https://github.com/johnou/diffshift/actions/workflows/build.yml)
 
 Diffshift is an installable code review app for GitLab merge requests and local patches. It starts with an interactive sample review in dark mode. Use the sun or moon in the top bar to switch themes.
+
+**[Open Diffshift](https://just.johno.it/diffshift/)** on GitHub Pages. Choose **Settings → Install app** when available, or use your browser's install command. The hosted app connects directly to GitLab. For a self-managed instance that blocks cross-origin requests, use the local proxy below.
 
 ## Run locally
 
@@ -16,7 +18,7 @@ npm run preview -- --host 127.0.0.1
 
 Open [Diffshift](http://127.0.0.1:4173/) and choose **Settings → Install app** when available, or use your browser's install command. For development, run `npm run dev`. The service worker runs only in the production build.
 
-The built app in `dist/` can also be hosted at the root of a dedicated HTTPS origin. Serve `sw.js` with revalidation enabled. The service worker precaches app assets, fonts, icons and the analysis worker. After the first online visit you can reopen the app and load local files offline. Keep the local server running for the first visit, updates and any configured GitLab proxy.
+The same build in `dist/` can be served at the root of an HTTPS origin or in a subdirectory with a trailing slash. Serve `sw.js` with revalidation enabled. The service worker precaches app assets, fonts, icons and the analysis worker. After the first online visit you can reopen the app and load local files offline. Keep the local server running for the first visit, updates and any configured GitLab proxy.
 
 ## Open a review
 
@@ -55,7 +57,11 @@ Diffshift covers the changes and review workflow. It does not replace GitLab pro
 
 Run `npm test` for parsing, analysis, filtering, adaptive pacing and API tests. After `npm run build`, use `npm run test:browser` with Google Chrome installed. The test starts its own local preview and uses a temporary browser profile. It checks installation, offline reload, both themes, responsive layouts, 10,000-line scrolling and simulated GitLab workflows. Set `DIFFSHIFT_URL` to test an existing preview.
 
-The [GitHub Actions workflow](.github/workflows/build.yml) runs both test suites and builds the app on pushes, pull requests and manual runs. Each successful run provides a downloadable `diffshift` artifact containing the contents of `dist/` for 14 days. The workflow needs no GitLab credentials and does not deploy the site.
+The [GitHub Actions workflow](.github/workflows/build.yml) runs both test suites and builds the app on pushes, pull requests and manual runs. It tests the production build at `/diffshift/` and keeps the downloadable `diffshift` artifact for 14 days. The workflow needs no GitLab credentials.
+
+## GitHub Pages
+
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Successful pushes and manual runs on `main` publish the tested `dist/` directory. Pull requests only build and test. The site inherits the account's custom domain.
 
 With the preview running, the optional `node tests/public.mjs` check opens a public GitLab CLI merge request and a commit in Chrome without credentials. It performs only reads and depends on GitLab.com availability.
 
